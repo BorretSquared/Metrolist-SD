@@ -26,7 +26,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IncompleteAudioDownloadException
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
-import com.metrolist.shared.playback.playbackAudioQuality
+import com.metrolist.shared.playback.downloadAudioQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.DownloadedPlaylists
@@ -533,7 +533,7 @@ class SongDownloadManager(
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
         val hints = song.toContentHints().forAudioDownload(preferSabr = refresh && !WebPoTokenHealth.tokensRejected())
-        val quality = playbackAudioQuality()
+        val quality = downloadAudioQuality()
         return resolver.resolveRemote(song.id, hints, quality, sourceSong = song, refresh = refresh)
     }
 

@@ -8,6 +8,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import com.metrolist.android.utils.ExternalStorageDirs
 import com.metrolist.shared.utils.retainedArtworkUrl
 import com.metrolist.shared.utils.retainedArtworkUrlCandidates
 import kotlinx.coroutines.CancellationException
@@ -22,7 +23,7 @@ import java.io.IOException
 internal class DownloadedArtwork(
     private val context: Context,
 ) {
-    private val directory = File(context.filesDir, "downloaded-artwork")
+    private val directory = File(ExternalStorageDirs.filesDir(context), "downloaded-artwork")
 
     fun file(url: String): File {
         val stable = keyedFile(retainedArtworkUrl(url))
