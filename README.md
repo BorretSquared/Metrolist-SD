@@ -1,3 +1,15 @@
+> [!IMPORTANT]
+> **Metrolist SD** is a fork of [MetrolistGroup/Metrolist](https://github.com/MetrolistGroup/Metrolist) built specifically for **external microSD card storage on unrooted Android devices** (such as Samsung Galaxy phones with limited internal storage).
+>
+> **What's different in this fork:**
+> - **SD Card Storage by Default (No Root):** Automatically routes downloaded music, song cache, artwork cache, canvas/animated artwork cache, and temporary export/remux buffers to your mounted removable microSD card (with safe fallback to internal storage if unmounted).
+> - **Move App to SD Card:** Sets `android:installLocation="preferExternal"` so Android/Samsung App Info lets you transfer the app itself to external storage.
+> - **Side-by-Side Installable:** Uses package ID `com.metrolist.music.sd` (**Metrolist SD**) so it can be installed alongside official Metrolist.
+> - **Network-Aware Streaming & High-Quality Downloads:** `Auto` streams at **Low** quality on mobile data and **High** quality on Wi-Fi, while **downloads always use High quality** (never promoting low-bitrate mobile-data cache entries).
+> - **Automated Upstream Sync:** Automatically rebases onto official Metrolist releases and publishes signed APKs under [Releases](https://github.com/BorretSquared/Metrolist-SD/releases) (works seamlessly with [Obtainium](https://github.com/ImranR98/Obtainium)).
+>
+> ---
+
 <div style="display: flex; gap: 1rem;">
   <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" height="200" />
   <div>
