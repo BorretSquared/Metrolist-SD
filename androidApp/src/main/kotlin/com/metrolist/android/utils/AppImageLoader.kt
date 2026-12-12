@@ -63,7 +63,8 @@ fun createAppImageLoader(context: Context): ImageLoader {
                     .build()
             }.diskCache {
                 ResizableImageDiskCache(
-                    appContext.cacheDir
+                    ExternalStorageDirs
+                        .cacheDir(appContext)
                         .resolve("coil")
                         .absolutePath
                         .toPath(),
