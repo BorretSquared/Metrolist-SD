@@ -58,6 +58,7 @@ import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.android.utils.ExternalStorageDirs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.animated_artwork_cache
 import com.metrolist.shared.generated.resources.cache_size_warning_message
@@ -190,7 +191,7 @@ fun StorageSettingsScreen(
 
     var cacheSliderRevision by remember { mutableIntStateOf(0) }
 
-    val coilDir = remember { context.cacheDir.resolve("coil") }
+    val coilDir = remember { ExternalStorageDirs.cacheDir(context).resolve("coil") }
     val imageDiskCache = context.imageLoader.diskCache
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
     var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }

@@ -16,6 +16,7 @@ import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import com.metrolist.android.utils.ExternalStorageDirs
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.isHlsArtworkUrl
 import com.metrolist.shared.settings.Settings
@@ -273,7 +274,7 @@ class CanvasCache(
             (
                 instance ?: run {
                     val database = StandaloneDatabaseProvider(context.applicationContext)
-                    val created = CanvasCache(File(context.filesDir, "canvas_cache"), database, Settings.shared.animatedArtworkCacheSize)
+                    val created = CanvasCache(File(ExternalStorageDirs.filesDir(context), "canvas_cache"), database, Settings.shared.animatedArtworkCacheSize)
                     try {
                         created.migrateAnimatedCovers(File(context.filesDir, "animated_cover_video_cache"), database)
                         created.also { instance = it }

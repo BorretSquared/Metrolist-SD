@@ -24,6 +24,7 @@ import coil3.decode.BlackholeDecoder
 import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import com.metrolist.android.utils.ExternalStorageDirs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -42,6 +43,7 @@ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.audioCacheBudget
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
 import com.metrolist.shared.youtube.playback.withCachedFormat
@@ -177,7 +179,7 @@ internal fun cacheableAudioResource(
             (it.expiresAt?.let { expiry -> expiry > now + 60.seconds } != false)
     }
 
-internal fun playbackCaptureDirectory(context: Context): File = File(context.cacheDir, "playback-tee")
+internal fun playbackCaptureDirectory(context: Context): File = File(ExternalStorageDirs.cacheDir(context), "playback-tee")
 
 // The bytes playback captures may take for a song cache limit in megabytes, where a negative limit means unlimited.
 internal fun playbackCaptureBudgetBytes(cacheSizeMb: Int): Long = if (cacheSizeMb < 0) 512L * 1024 * 1024 else cacheSizeMb * 1024L * 1024L
@@ -580,7 +582,7 @@ class AudioCacheManager(
                 if (isContentUri(it.filePath)) null else runCatching { File(it.filePath).canonicalFile }.getOrNull()
             }
         val exportName = if (kind == KIND_DOWNLOAD) "download-export" else "cache-export"
-        val directories = listOf(internalDirectory(kind), File(context.cacheDir, exportName))
+        val directories = listOf(internalDirectory(kind), File(ExternalStorageDirs.cacheDir(context), exportName))
         return synchronized(activeAudioFiles) {
             directories
                 .flatMap { it.listFiles().orEmpty().toList() }
@@ -631,7 +633,7 @@ class AudioCacheManager(
                 }
                 storageLock.song(candidate.songId) {
                     if (database.dao().cachedAudio(candidate.songId) != candidate || !audioAvailable(candidate.filePath)) return@song
-                    val tempDir = File(context.cacheDir, "cache-export").also(File::mkdirs)
+                    val tempDir = File(ExternalStorageDirs.cacheDir(context), "cache-export").also(File::mkdirs)
                     val copiedFile = File.createTempFile("remux-", ".tmp", tempDir)
                     try {
                         copyAudioTo(candidate.filePath, copiedFile)
@@ -811,7 +813,7 @@ class AudioCacheManager(
                     if (alreadyMigrated) return@forEach
 
                     val safeId = entry.songId.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                    val tempDir = File(context.cacheDir, "download-export").also(File::mkdirs)
+                    val tempDir = File(ExternalStorageDirs.cacheDir(context), "download-export").also(File::mkdirs)
                     val copiedFile = File(tempDir, "$safeId.migrate.tmp")
                     try {
                         copyAudioTo(entry.filePath, copiedFile)
@@ -914,6 +916,11 @@ class AudioCacheManager(
             storageLock.song(song.id) {
                 val entry = database.dao().cachedAudio(song.id)
                 if (entry?.kind != KIND_CACHE || audioSize(entry.filePath) != entry.fileSize) return@song false
+                // Avoid promoting a low-bitrate mobile-data cache entry when we can fetch a high-quality download.
+                val cachedBitrate = database.dao().format(song.id).first()?.bitrate ?: 0
+                if (PlaybackNetworkStateStore.current.connected && cachedBitrate < MIN_HIGH_QUALITY_DOWNLOAD_BITRATE) {
+                    return@song false
+                }
                 val resource = cachedPlaybackResource(song, entry, entry.fileSize)
                 storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress, promoteCache = true)
                 true
@@ -950,7 +957,7 @@ class AudioCacheManager(
         val safeId = song.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val tempDir =
             if (isShared(kind) || isCustom(kind)) {
-                File(context.cacheDir, if (kind == KIND_DOWNLOAD) "download-export" else "cache-export")
+                File(ExternalStorageDirs.cacheDir(context), if (kind == KIND_DOWNLOAD) "download-export" else "cache-export")
             } else {
                 cacheDir
             }
@@ -1483,14 +1490,17 @@ class AudioCacheManager(
         if (reservedBytes > 0L && currentSize + reservedBytes > maxBytes) throw InsufficientAudioStorageException()
     }
 
-    private fun internalDirectory(kind: String): File = File(context.filesDir, if (kind == KIND_DOWNLOAD) "downloads" else "audio_cache")
+    private fun internalDirectory(kind: String): File = File(ExternalStorageDirs.filesDir(context), if (kind == KIND_DOWNLOAD) "downloads" else "audio_cache")
 
     @Suppress("DEPRECATION")
     private fun sharedMediaDirectory(kind: String): File {
         if (kind == KIND_DOWNLOAD) {
             return File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), SHARED_DOWNLOAD_RELATIVE_DIR)
         }
-        val base = context.externalMediaDirs.firstOrNull { it != null } ?: context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
+        val base =
+            ExternalStorageDirs.mediaDir(context)
+                ?: context.externalMediaDirs.firstOrNull { it != null }
+                ?: context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
         return File(base ?: internalDirectory(kind), "Metrolist/Cache")
     }
 
@@ -1754,6 +1764,7 @@ class AudioCacheManager(
         const val LOCATION_INTERNAL = "INTERNAL"
         const val LOCATION_SHARED_MEDIA = "SHARED_MEDIA"
         const val LOCATION_CUSTOM = "CUSTOM"
+        private const val MIN_HIGH_QUALITY_DOWNLOAD_BITRATE = 120_000
 
         fun formatDocumentTreeUriLabel(
             uriString: String,
