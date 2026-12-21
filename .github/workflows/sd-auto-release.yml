@@ -74,23 +74,40 @@ jobs:
           fi
 
           # Find the previous upstream release tag that sd-storage was based on.
+          # Exclude fork tags (*-sd) so fork commits are never dropped during rebase.
           git fetch upstream --tags
-          BASE_TAG="$(git describe --tags --abbrev=0 --match 'v*' HEAD)"
+          BASE_TAG="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-sd' HEAD)"
+          PREV_HEAD="$(git rev-parse HEAD)"
           echo "Rebasing sd-storage commits from $BASE_TAG onto $UPSTREAM_TAG..."
 
           if ! git rebase --onto "refs/tags/$UPSTREAM_TAG" "$BASE_TAG" sd-storage; then
             git rebase --abort || true
+            MSG="Automatic rebase of \`sd-storage\` onto upstream \`$UPSTREAM_TAG\` (from \`$BASE_TAG\`) failed due to merge conflicts. Please resolve manually and push \`sd-storage\`."
+            echo "### Auto-sync conflict on \`$UPSTREAM_TAG\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
             gh issue create \
               --repo "$GITHUB_REPOSITORY" \
               --title "Auto-sync conflict on $UPSTREAM_TAG" \
-              --body "Automatic rebase of \`sd-storage\` onto upstream \`$UPSTREAM_TAG\` failed due to merge conflicts. Please resolve manually and push \`sd-storage\`." \
+              --body "$MSG" \
               || true
-            echo "::error::Rebase onto $UPSTREAM_TAG failed; opened an issue."
+            echo "::error::Rebase onto $UPSTREAM_TAG failed due to merge conflicts."
             exit 1
           fi
 
           git submodule update --init --recursive
-          git push origin sd-storage --force-with-lease
+
+          # GITHUB_TOKEN is not allowed to push commits that modify .github/workflows/*.
+          # Skip pushing when upstream changed workflow files so the build & release still succeed.
+          if git diff --quiet "$PREV_HEAD" HEAD -- .github/workflows; then
+            git push origin sd-storage --force-with-lease
+          else
+            echo "::warning::Rebased onto $UPSTREAM_TAG for build, but skipped pushing sd-storage because upstream modified .github/workflows/ (which GITHUB_TOKEN cannot push)."
+            {
+              echo "### Branch push skipped"
+              echo "Rebased \`sd-storage\` onto \`$UPSTREAM_TAG\` locally for this build and release."
+              echo "Skipped pushing \`sd-storage\` back to GitHub because upstream modified files under \`.github/workflows/\`, which \`GITHUB_TOKEN\` cannot push without \`workflows\` permission."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Set up JDK 25
         if: steps.upstream.outputs.already_built != 'true'
