@@ -144,10 +144,22 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          ./gradlew :androidApp:assembleIzzy \
+          # Upstream renamed the izzy buildType to the foss productFlavor in v14.2.0+.
+          if grep -q 'create("foss")' androidApp/build.gradle.kts; then
+            ASSEMBLE_TASK=":androidApp:assembleFossRelease"
+            LINT_TASK=":androidApp:lintVitalFossRelease"
+            APK_DIR="androidApp/build/outputs/apk/foss/release"
+          else
+            ASSEMBLE_TASK=":androidApp:assembleIzzy"
+            LINT_TASK=":androidApp:lintVitalIzzy"
+            APK_DIR="androidApp/build/outputs/apk/izzy"
+          fi
+          echo "APK_DIR=$APK_DIR" >> "$GITHUB_ENV"
+          echo "Building with $ASSEMBLE_TASK (output: $APK_DIR)..."
+          ./gradlew "$ASSEMBLE_TASK" \
             --no-daemon \
             --no-configuration-cache \
-            -x :androidApp:lintVitalIzzy \
+            -x "$LINT_TASK" \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
       - name: Package and verify signed APK
@@ -158,8 +170,8 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           shopt -s nullglob
-          apks=(androidApp/build/outputs/apk/izzy/*.apk)
-          test "${#apks[@]}" -gt 0 || { echo "No APK produced in androidApp/build/outputs/apk/izzy/" >&2; exit 1; }
+          apks=("$APK_DIR"/*.apk)
+          test "${#apks[@]}" -gt 0 || { echo "No APK produced in $APK_DIR/" >&2; exit 1; }
           for apk in "${apks[@]}"; do
             base="$(basename "$apk" .apk)"
             cp "$apk" "dist/Metrolist-SD-${SD_TAG}-${base}.apk"
